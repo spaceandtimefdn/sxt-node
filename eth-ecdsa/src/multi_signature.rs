@@ -164,3 +164,27 @@ impl From<EthEcdsaSigner> for MultiSigner {
         MultiSigner::EthEcdsa(x)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use polkadot_sdk::sp_core::Pair;
+
+    use super::*;
+
+    #[test]
+    fn we_can_encode_sp_runtime_variants_identically() {
+        let message = b"Hello World!";
+        let signatures = [
+            sp_runtime::MultiSignature::from(ed25519::Pair::from_seed(&[1; 32]).sign(message)),
+            sp_runtime::MultiSignature::from(sr25519::Pair::from_seed(&[1; 32]).sign(message)),
+            sp_runtime::MultiSignature::from(ecdsa::Pair::from_seed(&[1; 32]).sign(message)),
+        ];
+
+        for signature in signatures {
+            assert_eq!(
+                MultiSignature::from(signature.clone()).encode(),
+                signature.encode()
+            );
+        }
+    }
+}
