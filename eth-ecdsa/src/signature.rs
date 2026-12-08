@@ -113,4 +113,22 @@ mod tests {
         account_id_array[0] = account_id_array[0].wrapping_add(1);
         assert!(!signature.verify(&message[..], &account_id));
     }
+
+    #[test]
+    fn we_cannot_verify_signature_from_another_key() {
+        let (mut signature, message, account_id) = valid_verification_input();
+
+        let other_signer = PrivateKeySigner::random();
+        let other_signature = other_signer.sign_message_sync(&message).unwrap();
+        signature.0 = other_signature.as_bytes().into();
+        assert!(!signature.verify(&message[..], &account_id));
+    }
+
+    #[test]
+    fn we_cannot_verify_malformed_signature() {
+        let (mut signature, message, account_id) = valid_verification_input();
+
+        signature.0 = ecdsa::Signature::from_raw([0xff; 65]);
+        assert!(!signature.verify(&message[..], &account_id));
+    }
 }
