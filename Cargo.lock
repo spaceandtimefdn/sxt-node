@@ -5996,7 +5996,6 @@ dependencies = [
  "parity-scale-codec",
  "polkadot-sdk 0.9.0",
  "scale-info",
- "serde",
  "snafu 0.8.5",
 ]
 

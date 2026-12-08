@@ -4,8 +4,6 @@ use polkadot_sdk::sp_runtime;
 use polkadot_sdk::sp_runtime::traits::{IdentifyAccount, Lazy, Verify};
 use polkadot_sdk::sp_runtime::AccountId32;
 use scale_info::TypeInfo;
-#[cfg(feature = "serde")]
-use serde::{Deserialize, Serialize};
 use snafu::Snafu;
 
 use crate::{EthEcdsaSignature, EthEcdsaSigner};
@@ -13,7 +11,6 @@ use crate::{EthEcdsaSignature, EthEcdsaSigner};
 /// Signature verify that can work with any known signature types.
 ///
 /// Implemented similarly to `sp_runtime::MultiSignature` but with an extra variant `EthEcdsa`.
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Eq, PartialEq, Clone, Encode, Decode, MaxEncodedLen, RuntimeDebug, TypeInfo)]
 pub enum MultiSignature {
     /// An Ed25519 signature.
@@ -30,7 +27,6 @@ pub enum MultiSignature {
 ///
 /// Implemented similarly to `sp_runtime::MultiSignature` but with an extra variant `EthEcdsa`.
 #[derive(Eq, PartialEq, Ord, PartialOrd, Clone, Encode, Decode, RuntimeDebug, TypeInfo)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum MultiSigner {
     /// An Ed25519 identity.
     Ed25519(ed25519::Public),

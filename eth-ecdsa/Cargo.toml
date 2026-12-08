@@ -15,14 +15,12 @@ codec = { features = [
 k256 = { workspace = true }
 scale-info = { features = [
 	"derive",
-	"serde",
 ], workspace = true }
 
 polkadot-sdk = { workspace = true, features = [
 	"sp-core", "sp-io", "sp-runtime"
 ]}
 
-serde = { workspace = true, optional = true }
 snafu = { workspace = true }
 
 [dev-dependencies]
@@ -30,7 +28,6 @@ alloy-signer = { workspace = true }
 alloy-signer-local = { workspace = true }
 
 [features]
-serde = ["dep:serde"]
 std = [
 	"polkadot-sdk/std",
 	"codec/std",
