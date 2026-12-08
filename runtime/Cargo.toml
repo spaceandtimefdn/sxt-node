@@ -89,6 +89,9 @@ pallet-system-contracts.workspace = true
 proof-of-sql-commitment-map.workspace = true
 sxt-core.workspace = true
 
+[dev-dependencies]
+slh-dsa = { workspace = true }
+
 [build-dependencies]
 substrate-wasm-builder = { optional = true, workspace = true, default-features = true }
 

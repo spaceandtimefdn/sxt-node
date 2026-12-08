@@ -1,6 +1,8 @@
 #![doc = include_str!("../README.md")]
 #![cfg_attr(not(feature = "std"), no_std)]
 
+extern crate alloc;
+
 /// Ethereum-compatible ECDSA signature implementation.
 mod signature;
 pub use signature::{EthEcdsaSignature, EthEcdsaSigner};
