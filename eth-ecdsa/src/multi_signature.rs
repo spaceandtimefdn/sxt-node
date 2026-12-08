@@ -1,3 +1,5 @@
+use alloc::boxed::Box;
+
 use codec::{Decode, Encode, MaxEncodedLen};
 use polkadot_sdk::sp_core::{ecdsa, ed25519, sr25519, RuntimeDebug};
 use polkadot_sdk::sp_runtime;
@@ -6,11 +8,11 @@ use polkadot_sdk::sp_runtime::AccountId32;
 use scale_info::TypeInfo;
 use snafu::Snafu;
 
-use crate::{EthEcdsaSignature, EthEcdsaSigner};
+use crate::{EthEcdsaSignature, EthEcdsaSigner, MlDsa44Signature, MlDsa44Signer};
 
 /// Signature verify that can work with any known signature types.
 ///
-/// Implemented similarly to `sp_runtime::MultiSignature` but with an extra variant `EthEcdsa`.
+/// Implemented similarly to `sp_runtime::MultiSignature` but with extra variants `EthEcdsa` and `MlDsa44`.
 #[derive(Eq, PartialEq, Clone, Encode, Decode, MaxEncodedLen, RuntimeDebug, TypeInfo)]
 pub enum MultiSignature {
     /// An Ed25519 signature.
@@ -21,11 +23,13 @@ pub enum MultiSignature {
     Ecdsa(ecdsa::Signature),
     /// An Eth ecdsa signature of EIP-191 data.
     EthEcdsa(EthEcdsaSignature),
+    /// A post-quantum ML-DSA-44 signature, with its public key.
+    MlDsa44(Box<MlDsa44Signature>),
 }
 
 /// Public key for any known crypto algorithm.
 ///
-/// Implemented similarly to `sp_runtime::MultiSignature` but with an extra variant `EthEcdsa`.
+/// Implemented similarly to `sp_runtime::MultiSignature` but with extra variants `EthEcdsa` and `MlDsa44`.
 #[derive(Eq, PartialEq, Ord, PartialOrd, Clone, Encode, Decode, RuntimeDebug, TypeInfo)]
 pub enum MultiSigner {
     /// An Ed25519 identity.
@@ -36,6 +40,8 @@ pub enum MultiSigner {
     Ecdsa(ecdsa::Public),
     /// An Ethereum SECP256k1/ECDSA identity, with the ethereum account id prepended by 12 0-bytes.
     EthEcdsa(EthEcdsaSigner),
+    /// A post-quantum ML-DSA-44 identity (actually, the Blake2 hash of the pub key).
+    MlDsa44(Box<MlDsa44Signer>),
 }
 
 /// Encountered a variant that sp_runtime does not support.
@@ -65,7 +71,7 @@ impl TryFrom<MultiSignature> for sp_runtime::MultiSignature {
                 Ok(sp_runtime::MultiSignature::Sr25519(signature))
             }
             MultiSignature::Ecdsa(signature) => Ok(sp_runtime::MultiSignature::Ecdsa(signature)),
-            MultiSignature::EthEcdsa(_) => Err(NotSpRuntimeVariant),
+            MultiSignature::EthEcdsa(_) | MultiSignature::MlDsa44(_) => Err(NotSpRuntimeVariant),
         }
     }
 }
@@ -88,7 +94,7 @@ impl TryFrom<MultiSigner> for sp_runtime::MultiSigner {
             MultiSigner::Ed25519(signature) => Ok(sp_runtime::MultiSigner::Ed25519(signature)),
             MultiSigner::Sr25519(signature) => Ok(sp_runtime::MultiSigner::Sr25519(signature)),
             MultiSigner::Ecdsa(signature) => Ok(sp_runtime::MultiSigner::Ecdsa(signature)),
-            MultiSigner::EthEcdsa(_) => Err(NotSpRuntimeVariant),
+            MultiSigner::EthEcdsa(_) | MultiSigner::MlDsa44(_) => Err(NotSpRuntimeVariant),
         }
     }
 }
@@ -98,6 +104,7 @@ impl IdentifyAccount for MultiSigner {
     fn into_account(self) -> AccountId32 {
         match self {
             MultiSigner::EthEcdsa(eth_ecdsa_signer) => eth_ecdsa_signer.into_account(),
+            MultiSigner::MlDsa44(ml_dsa_44_signer) => (*ml_dsa_44_signer).into_account(),
             sp_signer => sp_runtime::MultiSigner::try_from(sp_signer)
                 .expect("this is an sp_runtime variant")
                 .into_account(),
@@ -110,6 +117,7 @@ impl Verify for MultiSignature {
     fn verify<L: Lazy<[u8]>>(&self, msg: L, signer: &AccountId32) -> bool {
         match self {
             Self::EthEcdsa(eth_ecdsa_sig) => eth_ecdsa_sig.verify(msg, signer),
+            Self::MlDsa44(ml_dsa_44_sig) => ml_dsa_44_sig.verify(msg, signer),
             sp_signature => sp_runtime::MultiSignature::try_from(sp_signature.clone())
                 .expect("this is an sp_runtime variant")
                 .verify(msg, signer),
@@ -165,8 +173,22 @@ impl From<EthEcdsaSigner> for MultiSigner {
     }
 }
 
+impl From<MlDsa44Signature> for MultiSignature {
+    fn from(x: MlDsa44Signature) -> Self {
+        MultiSignature::MlDsa44(Box::new(x))
+    }
+}
+
+impl From<MlDsa44Signer> for MultiSigner {
+    fn from(x: MlDsa44Signer) -> Self {
+        MultiSigner::MlDsa44(Box::new(x))
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use ml_dsa::signature::{Keypair, Signer};
+    use ml_dsa::{MlDsa44, SigningKey};
     use polkadot_sdk::sp_core::Pair;
 
     use super::*;
@@ -186,5 +208,47 @@ mod tests {
                 signature.encode()
             );
         }
+    }
+
+    fn ml_dsa_44_input() -> (MultiSignature, MultiSigner, Vec<u8>) {
+        let key = SigningKey::<MlDsa44>::from_seed(&[1; 32].into());
+        let message = b"Hello World!";
+
+        let signer = MlDsa44Signer(key.verifying_key().encode().into());
+        let signature = MlDsa44Signature {
+            signer: signer.clone(),
+            signature: key.sign(message).encode().into(),
+        };
+
+        (signature.into(), signer.into(), message.to_vec())
+    }
+
+    #[test]
+    fn we_can_encode_and_decode_ml_dsa_44_at_index_4() {
+        let (signature, signer, _) = ml_dsa_44_input();
+
+        let encoded_signature = signature.encode();
+        assert_eq!(encoded_signature[0], 4);
+        assert_eq!(
+            MultiSignature::decode(&mut &encoded_signature[..]).unwrap(),
+            signature
+        );
+
+        let encoded_signer = signer.encode();
+        assert_eq!(encoded_signer[0], 4);
+        assert_eq!(
+            MultiSigner::decode(&mut &encoded_signer[..]).unwrap(),
+            signer
+        );
+    }
+
+    #[test]
+    fn we_can_verify_ml_dsa_44_signature() {
+        let (signature, signer, message) = ml_dsa_44_input();
+
+        let account_id = signer.into_account();
+
+        assert!(signature.verify(&message[..], &account_id));
+        assert!(!signature.verify(&b"Goodbye."[..], &account_id));
     }
 }

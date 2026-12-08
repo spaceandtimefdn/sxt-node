@@ -21251,6 +21251,7 @@ name = "sxt-runtime"
 version = "0.1.0"
 dependencies = [
  "eth-ecdsa",
+ "ml-dsa",
  "native-api",
  "pallet-attestation",
  "pallet-commitments",

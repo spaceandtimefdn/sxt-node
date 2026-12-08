@@ -1,4 +1,7 @@
 use codec::Encode;
+use eth_ecdsa::{MlDsa44Signature, MlDsa44Signer};
+use ml_dsa::signature::{Keypair, Signer};
+use ml_dsa::{MlDsa44, SigningKey};
 use pallet_rewards::CollectedFees;
 use polkadot_sdk::frame_support::traits::fungible::Mutate;
 use polkadot_sdk::frame_support::traits::{Get, Hooks};
@@ -8,7 +11,11 @@ use polkadot_sdk::pallet_transaction_payment::{Config, OnChargeTransaction};
 use polkadot_sdk::sp_core::{sr25519, Pair};
 use polkadot_sdk::sp_io::TestExternalities;
 use polkadot_sdk::sp_runtime::generic::Era;
-use polkadot_sdk::sp_runtime::traits::Zero;
+use polkadot_sdk::sp_runtime::traits::{IdentifyAccount, Zero};
+use polkadot_sdk::sp_runtime::transaction_validity::{
+    InvalidTransaction,
+    TransactionValidityError,
+};
 use polkadot_sdk::sp_runtime::{DispatchError, DispatchResult, Perbill};
 use polkadot_sdk::{frame_system, pallet_transaction_payment};
 
@@ -131,6 +138,61 @@ fn transaction_fees_increase_collected_fees() {
         let extrinsic = UncheckedExtrinsic::new_signed(call, who.into(), signature.into(), extra);
         Executive::apply_extrinsic(extrinsic).unwrap().unwrap();
         assert!(CollectedFees::<Runtime>::get() > 0);
+    });
+}
+
+fn ml_dsa_44_signed_remark(key: &SigningKey<MlDsa44>, who: AccountId) -> UncheckedExtrinsic {
+    let call = RuntimeCall::System(frame_system::Call::remark { remark: vec![] });
+    let extra = (
+        frame_system::CheckNonZeroSender::new(),
+        frame_system::CheckSpecVersion::new(),
+        frame_system::CheckTxVersion::new(),
+        frame_system::CheckGenesis::new(),
+        frame_system::CheckEra::from(Era::Immortal),
+        frame_system::CheckNonce::from(0),
+        frame_system::CheckWeight::new(),
+        pallet_transaction_payment::ChargeTransactionPayment::from(0),
+    );
+    let payload = SignedPayload::new(call.clone(), extra.clone()).unwrap();
+    let signature = MlDsa44Signature {
+        signer: MlDsa44Signer(key.verifying_key().encode().into()),
+        signature: payload.using_encoded(|m| key.sign(m)).encode().into(),
+    };
+    UncheckedExtrinsic::new_signed(call, who.into(), signature.into(), extra)
+}
+
+#[test]
+fn ml_dsa_44_signed_transactions_can_be_applied() {
+    let storage = frame_system::GenesisConfig::<Runtime>::default()
+        .build_storage()
+        .unwrap();
+    TestExternalities::new(storage).execute_with(|| {
+        let key = SigningKey::<MlDsa44>::from_seed(&[1; 32].into());
+        let who = MlDsa44Signer(key.verifying_key().encode().into()).into_account();
+        Balances::mint_into(&who, DOLLARS).unwrap();
+
+        let extrinsic = ml_dsa_44_signed_remark(&key, who);
+        Executive::apply_extrinsic(extrinsic).unwrap().unwrap();
+    });
+}
+
+#[test]
+fn ml_dsa_44_signed_transactions_for_another_account_are_rejected() {
+    let storage = frame_system::GenesisConfig::<Runtime>::default()
+        .build_storage()
+        .unwrap();
+    TestExternalities::new(storage).execute_with(|| {
+        let key = SigningKey::<MlDsa44>::from_seed(&[1; 32].into());
+        let who = AccountId::from([1; 32]);
+        Balances::mint_into(&who, DOLLARS).unwrap();
+
+        let extrinsic = ml_dsa_44_signed_remark(&key, who);
+        assert_eq!(
+            Executive::apply_extrinsic(extrinsic),
+            Err(TransactionValidityError::Invalid(
+                InvalidTransaction::BadProof
+            ))
+        );
     });
 }
 
