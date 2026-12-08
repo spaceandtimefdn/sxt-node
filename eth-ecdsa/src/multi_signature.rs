@@ -38,10 +38,10 @@ pub enum MultiSigner {
     EthEcdsa(EthEcdsaSigner),
 }
 
-/// Encountered EthEcdsa variant unexpectedly.
+/// Encountered a variant that sp_runtime does not support.
 #[derive(Debug, Snafu)]
-#[snafu(display("encountered EthEcdsa variant unexpectedly"))]
-pub struct EncounteredEthEcdsa;
+#[snafu(display("encountered a variant that sp_runtime does not support"))]
+pub struct NotSpRuntimeVariant;
 
 impl From<sp_runtime::MultiSignature> for MultiSignature {
     fn from(value: sp_runtime::MultiSignature) -> Self {
@@ -54,7 +54,7 @@ impl From<sp_runtime::MultiSignature> for MultiSignature {
 }
 
 impl TryFrom<MultiSignature> for sp_runtime::MultiSignature {
-    type Error = EncounteredEthEcdsa;
+    type Error = NotSpRuntimeVariant;
 
     fn try_from(value: MultiSignature) -> Result<Self, Self::Error> {
         match value {
@@ -65,7 +65,7 @@ impl TryFrom<MultiSignature> for sp_runtime::MultiSignature {
                 Ok(sp_runtime::MultiSignature::Sr25519(signature))
             }
             MultiSignature::Ecdsa(signature) => Ok(sp_runtime::MultiSignature::Ecdsa(signature)),
-            MultiSignature::EthEcdsa(_) => Err(EncounteredEthEcdsa),
+            MultiSignature::EthEcdsa(_) => Err(NotSpRuntimeVariant),
         }
     }
 }
@@ -81,14 +81,14 @@ impl From<sp_runtime::MultiSigner> for MultiSigner {
 }
 
 impl TryFrom<MultiSigner> for sp_runtime::MultiSigner {
-    type Error = EncounteredEthEcdsa;
+    type Error = NotSpRuntimeVariant;
 
     fn try_from(value: MultiSigner) -> Result<Self, Self::Error> {
         match value {
             MultiSigner::Ed25519(signature) => Ok(sp_runtime::MultiSigner::Ed25519(signature)),
             MultiSigner::Sr25519(signature) => Ok(sp_runtime::MultiSigner::Sr25519(signature)),
             MultiSigner::Ecdsa(signature) => Ok(sp_runtime::MultiSigner::Ecdsa(signature)),
-            MultiSigner::EthEcdsa(_) => Err(EncounteredEthEcdsa),
+            MultiSigner::EthEcdsa(_) => Err(NotSpRuntimeVariant),
         }
     }
 }
@@ -99,7 +99,7 @@ impl IdentifyAccount for MultiSigner {
         match self {
             MultiSigner::EthEcdsa(eth_ecdsa_signer) => eth_ecdsa_signer.into_account(),
             sp_signer => sp_runtime::MultiSigner::try_from(sp_signer)
-                .expect("this is not eth-ecdsa")
+                .expect("this is an sp_runtime variant")
                 .into_account(),
         }
     }
@@ -111,7 +111,7 @@ impl Verify for MultiSignature {
         match self {
             Self::EthEcdsa(eth_ecdsa_sig) => eth_ecdsa_sig.verify(msg, signer),
             sp_signature => sp_runtime::MultiSignature::try_from(sp_signature.clone())
-                .expect("this is not eth-ecdsa")
+                .expect("this is an sp_runtime variant")
                 .verify(msg, signer),
         }
     }
