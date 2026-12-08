@@ -11,7 +11,9 @@ use scale_info::TypeInfo;
 pub struct EthEcdsaSignature(pub ecdsa::Signature);
 
 /// Wrapper type over an ECDSA compressed public key.
-#[derive(Eq, PartialEq, Ord, PartialOrd, Clone, Encode, Decode, RuntimeDebug, TypeInfo)]
+#[derive(
+    Eq, PartialEq, Ord, PartialOrd, Clone, Encode, Decode, MaxEncodedLen, RuntimeDebug, TypeInfo,
+)]
 pub struct EthEcdsaSigner(pub ecdsa::Public);
 
 impl IdentifyAccount for EthEcdsaSigner {
