@@ -5,17 +5,13 @@ use polkadot_sdk::sp_core::{ecdsa, RuntimeDebug};
 use polkadot_sdk::sp_runtime::traits::{IdentifyAccount, Lazy, Verify};
 use polkadot_sdk::sp_runtime::AccountId32;
 use scale_info::TypeInfo;
-#[cfg(feature = "serde")]
-use serde::{Deserialize, Serialize};
 
 /// Wrapper type over an ECDSA signature (a 512-bit value, plus 8 bits for recovery ID).
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Eq, PartialEq, Clone, Encode, Decode, MaxEncodedLen, RuntimeDebug, TypeInfo)]
 pub struct EthEcdsaSignature(pub ecdsa::Signature);
 
 /// Wrapper type over an ECDSA compressed public key.
 #[derive(Eq, PartialEq, Ord, PartialOrd, Clone, Encode, Decode, RuntimeDebug, TypeInfo)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct EthEcdsaSigner(pub ecdsa::Public);
 
 impl IdentifyAccount for EthEcdsaSigner {
