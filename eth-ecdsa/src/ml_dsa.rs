@@ -1,96 +1,91 @@
-use alloy_primitives::{Address, Signature};
 use codec::{Decode, Encode, MaxEncodedLen};
-use k256::ecdsa::VerifyingKey;
-use polkadot_sdk::sp_core::{ecdsa, RuntimeDebug};
+use ml_dsa::{MlDsa44, Signature, VerifyingKey};
+use polkadot_sdk::sp_core::RuntimeDebug;
+use polkadot_sdk::sp_io::hashing::blake2_256;
 use polkadot_sdk::sp_runtime::traits::{IdentifyAccount, Lazy, Verify};
 use polkadot_sdk::sp_runtime::AccountId32;
 use scale_info::TypeInfo;
 
-/// Wrapper type over an ECDSA signature (a 512-bit value, plus 8 bits for recovery ID).
+/// Wrapper type over an ML-DSA-44 signature (2420 bytes, plus the public key for verification).
 #[derive(Eq, PartialEq, Clone, Encode, Decode, MaxEncodedLen, RuntimeDebug, TypeInfo)]
-pub struct EthEcdsaSignature(pub ecdsa::Signature);
+pub struct MlDsa44Signature {
+    /// ML-DSA-44 public key.
+    pub signer: MlDsa44Signer,
+    /// ML-DSA-44 signature, with an empty context string.
+    pub signature: [u8; 2420],
+}
 
-/// Wrapper type over an ECDSA compressed public key.
+/// Wrapper type over an ML-DSA-44 public key.
 #[derive(
     Eq, PartialEq, Ord, PartialOrd, Clone, Encode, Decode, MaxEncodedLen, RuntimeDebug, TypeInfo,
 )]
-pub struct EthEcdsaSigner(pub ecdsa::Public);
+pub struct MlDsa44Signer(pub [u8; 1312]);
 
-impl IdentifyAccount for EthEcdsaSigner {
-    type AccountId = AccountId32;
-    fn into_account(self) -> AccountId32 {
-        (*Address::from_public_key(
-            &VerifyingKey::from_sec1_bytes(&self.0)
-                .expect("ecdsa::Public key should be in compressed form"),
-        )
-        .into_word())
-        .into()
+impl From<&MlDsa44Signer> for AccountId32 {
+    fn from(signer: &MlDsa44Signer) -> Self {
+        blake2_256(&signer.0).into()
     }
 }
 
-impl Verify for EthEcdsaSignature {
-    type Signer = EthEcdsaSigner;
+impl IdentifyAccount for MlDsa44Signer {
+    type AccountId = AccountId32;
+    fn into_account(self) -> AccountId32 {
+        (&self).into()
+    }
+}
+
+impl Verify for MlDsa44Signature {
+    type Signer = MlDsa44Signer;
     fn verify<L: Lazy<[u8]>>(&self, mut msg: L, signer: &AccountId32) -> bool {
-        let Ok(signature) = Signature::from_raw_array(&self.0 .0) else {
+        let Some(signature) = Signature::<MlDsa44>::decode(&self.signature.into()) else {
             return false;
         };
 
-        let Ok(address) = signature.recover_address_from_msg(msg.get()) else {
+        let verifying_key = VerifyingKey::<MlDsa44>::decode(&self.signer.0.into());
+        if !verifying_key.verify_with_context(msg.get(), &[], &signature) {
             return false;
-        };
+        }
 
-        &AccountId32::from(*address.into_word()) == signer
+        &AccountId32::from(&self.signer) == signer
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use alloy_signer::SignerSync;
-    use alloy_signer_local::PrivateKeySigner;
+    use ml_dsa::signature::{Keypair, Signer};
+    use ml_dsa::SigningKey;
 
     use super::*;
 
     #[test]
     fn we_can_identify_account_id() {
-        let key = PrivateKeySigner::random();
+        let key = SigningKey::<MlDsa44>::from_seed(&[1; 32].into());
 
-        let verifying_key = key.credential().verifying_key();
+        let verifying_key = key.verifying_key().encode();
 
-        let signer =
-            EthEcdsaSigner(ecdsa::Public::try_from(&verifying_key.to_sec1_bytes()[..]).unwrap());
+        let signer = MlDsa44Signer(verifying_key.into());
 
-        let address = key.address();
-
-        let expected_account_id = AccountId32::new(
-            core::iter::repeat_n(0, 12)
-                .chain(address.into_array())
-                .collect::<Vec<_>>()
-                .try_into()
-                .unwrap(),
-        );
+        let expected_account_id = AccountId32::new(blake2_256(&verifying_key));
 
         assert_eq!(signer.into_account(), expected_account_id)
     }
 
-    fn valid_verification_input() -> (EthEcdsaSignature, Vec<u8>, AccountId32) {
-        let signer = PrivateKeySigner::random();
+    fn valid_verification_input() -> (MlDsa44Signature, Vec<u8>, AccountId32) {
+        let signer = SigningKey::<MlDsa44>::from_seed(&[1; 32].into());
         let message = b"Hello World!";
 
-        let address = signer.address();
+        let verifying_key = signer.verifying_key().encode();
 
-        let account_id = AccountId32::new(
-            core::iter::repeat_n(0, 12)
-                .chain(address.into_array())
-                .collect::<Vec<_>>()
-                .try_into()
-                .unwrap(),
-        );
+        let account_id = AccountId32::new(blake2_256(&verifying_key));
 
-        let signature = signer.sign_message_sync(message).unwrap();
+        let signature = signer.sign(message);
 
-        let eth_ecdsa_signature = EthEcdsaSignature(signature.as_bytes().into());
+        let ml_dsa_44_signature = MlDsa44Signature {
+            signer: MlDsa44Signer(verifying_key.into()),
+            signature: signature.encode().into(),
+        };
 
-        (eth_ecdsa_signature, message.to_vec(), account_id)
+        (ml_dsa_44_signature, message.to_vec(), account_id)
     }
 
     #[test]
@@ -120,9 +115,8 @@ mod tests {
     fn we_cannot_verify_signature_from_another_key() {
         let (mut signature, message, account_id) = valid_verification_input();
 
-        let other_signer = PrivateKeySigner::random();
-        let other_signature = other_signer.sign_message_sync(&message).unwrap();
-        signature.0 = other_signature.as_bytes().into();
+        let other_signer = SigningKey::<MlDsa44>::from_seed(&[2; 32].into());
+        signature.signature = other_signer.sign(&message).encode().into();
         assert!(!signature.verify(&message[..], &account_id));
     }
 
@@ -130,7 +124,7 @@ mod tests {
     fn we_cannot_verify_malformed_signature() {
         let (mut signature, message, account_id) = valid_verification_input();
 
-        signature.0 = ecdsa::Signature::from_raw([0xff; 65]);
+        signature.signature = [0xff; 2420];
         assert!(!signature.verify(&message[..], &account_id));
     }
 }

@@ -13,6 +13,7 @@ codec = { features = [
 	"derive",
 ], workspace = true }
 k256 = { workspace = true }
+ml-dsa = { workspace = true }
 scale-info = { features = [
 	"derive",
 ], workspace = true }

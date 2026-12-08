@@ -5,6 +5,10 @@
 mod signature;
 pub use signature::{EthEcdsaSignature, EthEcdsaSigner};
 
+/// Post-quantum ML-DSA-44 signature implementation.
+mod ml_dsa;
+pub use ml_dsa::{MlDsa44Signature, MlDsa44Signer};
+
 /// Multi-signature support for combining multiple signature types.
 mod multi_signature;
 pub use multi_signature::MultiSignature;
