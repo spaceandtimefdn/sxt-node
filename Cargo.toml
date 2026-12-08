@@ -122,6 +122,7 @@ substrate-wasm-builder = { version = "24.0.1", default-features = false }
 node-rpc = { path = "./rpc", default-features = false }
 impl-trait-for-tuples = { version = "0.2.3" }
 k256 = { version = "0.13.4", default-features = false }
+slh-dsa = { version = "0.2.0", default-features = false }
 sha3 = { version = "0.10.8", default-features = false }
 handlebars = { version = "5.1.2", default-features = false }
 hex = { version = "0.4.3", default-features = false }
