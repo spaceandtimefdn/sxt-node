@@ -5,9 +5,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use multi_signature::SlhDsa128sKeyring;
 use polkadot_sdk::sc_cli::Result;
 use polkadot_sdk::sc_client_api::BlockBackend;
-use polkadot_sdk::sp_core::{Encode, Pair};
+use polkadot_sdk::sp_core::Encode;
 use polkadot_sdk::sp_inherents::{InherentData, InherentDataProvider};
 use polkadot_sdk::sp_keyring::Sr25519Keyring;
 use polkadot_sdk::sp_runtime::{OpaqueExtrinsic, SaturatedConversion};
@@ -15,7 +16,6 @@ use polkadot_sdk::{
     frame_benchmarking_cli,
     frame_system,
     pallet_transaction_payment,
-    sp_core,
     sp_runtime,
     sp_timestamp,
 };
@@ -24,17 +24,46 @@ use sxt_runtime as runtime;
 
 use crate::service::FullClient;
 
+/// Signature scheme used to sign the extrinsics built for benchmarking.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, clap::ValueEnum)]
+pub enum BenchmarkSignature {
+    /// Sr25519, the scheme used by the stock substrate benchmarks.
+    #[default]
+    Sr25519,
+    /// Post-quantum SLH-DSA-SHA2-128s.
+    SlhDsa128s,
+}
+
+impl BenchmarkSignature {
+    fn bob_account_id(self) -> AccountId {
+        match self {
+            Self::Sr25519 => Sr25519Keyring::Bob.to_account_id(),
+            Self::SlhDsa128s => SlhDsa128sKeyring::Bob.to_account_id(),
+        }
+    }
+
+    fn sign_as_bob(self, payload: &[u8]) -> runtime::Signature {
+        match self {
+            Self::Sr25519 => runtime::Signature::Sr25519(Sr25519Keyring::Bob.sign(payload)),
+            Self::SlhDsa128s => {
+                runtime::Signature::SlhDsa128s(Box::new(SlhDsa128sKeyring::Bob.sign(payload)))
+            }
+        }
+    }
+}
+
 /// Generates extrinsics for the `benchmark overhead` command.
 ///
 /// Note: Should only be used for benchmarking.
 pub struct RemarkBuilder {
     client: Arc<FullClient>,
+    signature: BenchmarkSignature,
 }
 
 impl RemarkBuilder {
-    /// Creates a new [`Self`] from the given client.
-    pub fn new(client: Arc<FullClient>) -> Self {
-        Self { client }
+    /// Creates a new [`Self`] from the given client, signing with the given scheme.
+    pub fn new(client: Arc<FullClient>, signature: BenchmarkSignature) -> Self {
+        Self { client, signature }
     }
 }
 
@@ -48,7 +77,7 @@ impl frame_benchmarking_cli::ExtrinsicBuilder for RemarkBuilder {
     }
 
     fn build(&self, nonce: u32) -> std::result::Result<OpaqueExtrinsic, &'static str> {
-        let acc = Sr25519Keyring::Bob.pair();
+        let acc = self.signature;
         let extrinsic: OpaqueExtrinsic = create_benchmark_extrinsic(
             self.client.as_ref(),
             acc,
@@ -91,7 +120,7 @@ impl frame_benchmarking_cli::ExtrinsicBuilder for TransferKeepAliveBuilder {
     }
 
     fn build(&self, nonce: u32) -> std::result::Result<OpaqueExtrinsic, &'static str> {
-        let acc = Sr25519Keyring::Bob.pair();
+        let acc = BenchmarkSignature::Sr25519;
         let extrinsic: OpaqueExtrinsic = create_benchmark_extrinsic(
             self.client.as_ref(),
             acc,
@@ -113,7 +142,7 @@ impl frame_benchmarking_cli::ExtrinsicBuilder for TransferKeepAliveBuilder {
 /// Note: Should only be used for benchmarking.
 pub fn create_benchmark_extrinsic(
     client: &FullClient,
-    sender: sp_core::sr25519::Pair,
+    sender: BenchmarkSignature,
     call: runtime::RuntimeCall,
     nonce: u32,
 ) -> runtime::UncheckedExtrinsic {
@@ -157,14 +186,9 @@ pub fn create_benchmark_extrinsic(
             (),
         ),
     );
-    let signature = raw_payload.using_encoded(|e| sender.sign(e));
+    let signature = raw_payload.using_encoded(|e| sender.sign_as_bob(e));
 
-    runtime::UncheckedExtrinsic::new_signed(
-        call,
-        sp_runtime::AccountId32::from(sender.public()).into(),
-        runtime::Signature::Sr25519(signature),
-        extra,
-    )
+    runtime::UncheckedExtrinsic::new_signed(call, sender.bob_account_id().into(), signature, extra)
 }
 
 /// Generates inherent data for the `benchmark overhead` command.
