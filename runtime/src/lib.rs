@@ -4,6 +4,7 @@
 // runtime construction via `frame_support::runtime` does a lot of recursion and requires us to increase the limit.
 #![recursion_limit = "512"]
 
+mod extrinsic_weights;
 #[cfg(test)]
 mod tests;
 
@@ -14,6 +15,7 @@ extern crate alloc;
 use alloc::vec;
 use alloc::vec::Vec;
 
+use extrinsic_weights::ExtrinsicBaseWeight;
 use polkadot_sdk::frame_election_provider_support::{
     generate_solution_type,
     onchain,
@@ -38,7 +40,6 @@ pub use polkadot_sdk::frame_support::traits::{
 };
 pub use polkadot_sdk::frame_support::weights::constants::{
     BlockExecutionWeight,
-    ExtrinsicBaseWeight,
     RocksDbWeight,
     WEIGHT_REF_TIME_PER_MILLIS,
 };
@@ -296,6 +297,9 @@ parameter_types! {
             Weight::from_parts(2_250u64 * WEIGHT_REF_TIME_PER_MILLIS, u64::MAX);
         let normal_weight = NORMAL_DISPATCH_RATIO * expected_block_weight;
         frame_system::limits::BlockWeights::builder()
+            .for_class(DispatchClass::all(), |weights| {
+                weights.base_extrinsic = ExtrinsicBaseWeight::get();
+            })
             .for_class(DispatchClass::Normal, |weights| {
                 weights.max_total = normal_weight.into();
             })
