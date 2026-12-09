@@ -1,10 +1,10 @@
 use codec::{Decode, Encode, MaxEncodedLen};
-use polkadot_sdk::sp_core::RuntimeDebug;
+use polkadot_sdk::sp_core::{blake2_256, RuntimeDebug};
 use polkadot_sdk::sp_runtime::traits::{IdentifyAccount, Lazy, Verify};
 use polkadot_sdk::sp_runtime::AccountId32;
 use scale_info::TypeInfo;
-use slh_dsa::signature::Verifier;
-use slh_dsa::{Sha2_128s, Signature, VerifyingKey};
+use slh_dsa::signature::{Keypair, Signer, Verifier};
+use slh_dsa::{Sha2_128s, Signature, SigningKey, VerifyingKey};
 
 /// Wrapper type over an SLH-DSA-SHA2-128s signature (7856 bytes as little-endian u64 words; polkadot-js caps fixed arrays at 2048 elements).
 #[derive(Eq, PartialEq, Clone, Encode, Decode, MaxEncodedLen, RuntimeDebug, TypeInfo)]
@@ -46,6 +46,44 @@ impl Verify for SlhDsa128sSignature {
         };
 
         verifying_key.verify(msg.get(), &signature).is_ok()
+    }
+}
+
+/// Well-known SLH-DSA-SHA2-128s dev/benchmark accounts, analogous to `sp_keyring::Sr25519Keyring`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SlhDsa128sKeyring {
+    /// Alice dev account.
+    Alice,
+    /// Bob dev account.
+    Bob,
+    /// Charlie dev account.
+    Charlie,
+}
+
+impl SlhDsa128sKeyring {
+    fn seed(self) -> &'static [u8] {
+        match self {
+            Self::Alice => b"//Alice",
+            Self::Bob => b"//Bob",
+            Self::Charlie => b"//Charlie",
+        }
+    }
+
+    fn signing_key(self) -> SigningKey<Sha2_128s> {
+        let h1 = blake2_256(self.seed());
+        let h2 = blake2_256(&h1);
+        SigningKey::slh_keygen_internal(&h1[..16], &h1[16..], &h2[..16])
+    }
+
+    /// Returns the `AccountId32` for this keyring member.
+    pub fn to_account_id(self) -> AccountId32 {
+        AccountId32::new(self.signing_key().verifying_key().to_bytes().into())
+    }
+
+    /// Signs `msg` with this keyring member's SLH-DSA-SHA2-128s key.
+    pub fn sign(self, msg: &[u8]) -> SlhDsa128sSignature {
+        let sig: Signature<Sha2_128s> = self.signing_key().sign(msg);
+        SlhDsa128sSignature::from_bytes(sig.to_bytes().into())
     }
 }
 
