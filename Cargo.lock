@@ -21292,6 +21292,7 @@ dependencies = [
  "dotenv",
  "futures",
  "jsonrpsee",
+ "multi-signature",
  "native",
  "node-rpc",
  "parity-scale-codec",

@@ -1,6 +1,7 @@
 use std::env;
 
 use dotenv::dotenv;
+use multi_signature::SlhDsa128sKeyring;
 use polkadot_sdk::sc_chain_spec::ChainSpecExtension;
 use polkadot_sdk::sc_service::{ChainType, Properties};
 use polkadot_sdk::sp_authority_discovery::AuthorityId;
@@ -185,6 +186,9 @@ pub fn development_config() -> Result<ChainSpec, ChainSpecError> {
             get_account_id_from_seed::<sr25519::Public>("Alice//stash"),
             get_account_id_from_seed::<sr25519::Public>("Bob//stash"),
             get_account_id_from_seed::<sr25519::Public>("Charlie//stash"),
+            SlhDsa128sKeyring::Alice.to_account_id(),
+            SlhDsa128sKeyring::Bob.to_account_id(),
+            SlhDsa128sKeyring::Charlie.to_account_id(),
         ],
         1000 * GRAND,
         1000 * DOLLARS,

@@ -34,6 +34,7 @@ sc-cli = { workspace = true, features = ["rocksdb"] }
 sc-client-db = { workspace = true, features = ["rocksdb"] }
 
 sxt-runtime.workspace = true
+multi-signature.workspace = true
 native.workspace = true
 sxt-core.workspace = true
 proof-of-sql-commitment-map = { workspace = true, features = [ "substrate"] }
