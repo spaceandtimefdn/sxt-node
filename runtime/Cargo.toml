@@ -20,7 +20,7 @@ scale-info = { features = [
 	"derive",
 	"serde",
 ], workspace = true }
-eth-ecdsa = { workspace = true }
+multi-signature = { workspace = true }
 
 polkadot-sdk = { workspace = true, features = [
 	"frame-executive",
@@ -116,7 +116,7 @@ std = [
 	"substrate-wasm-builder",
 	"proof-of-sql-commitment-map/std",
 	"sxt-core/std",
-	"eth-ecdsa/std",
+	"multi-signature/std",
 ]
 
 runtime-benchmarks = [
@@ -125,7 +125,7 @@ runtime-benchmarks = [
 	"pallet-attestation/runtime-benchmarks",
 	"pallet-indexing/runtime-benchmarks",
 	"pallet-permissions/runtime-benchmarks",
-	"eth-ecdsa/runtime-benchmarks",
+	"multi-signature/runtime-benchmarks",
 	"pallet-system-contracts/runtime-benchmarks",
 	"pallet-tables/runtime-benchmarks",
 	"pallet-smartcontracts/runtime-benchmarks",
@@ -135,7 +135,7 @@ runtime-benchmarks = [
 
 try-runtime = [
 	"polkadot-sdk/try-runtime",
-	"eth-ecdsa/try-runtime",
+	"multi-signature/try-runtime",
 ]
 
 [lints]

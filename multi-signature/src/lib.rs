@@ -4,8 +4,8 @@
 extern crate alloc;
 
 /// Ethereum-compatible ECDSA signature implementation.
-mod signature;
-pub use signature::{EthEcdsaSignature, EthEcdsaSigner};
+mod eth_ecdsa;
+pub use eth_ecdsa::{EthEcdsaSignature, EthEcdsaSigner};
 
 /// SLH-DSA-SHA2-128s signature implementation.
 mod slh_dsa;

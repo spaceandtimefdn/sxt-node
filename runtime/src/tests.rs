@@ -1,5 +1,5 @@
 use codec::Encode;
-use eth_ecdsa::{SlhDsa128sSignature, SlhDsa128sSigner};
+use multi_signature::{SlhDsa128sSignature, SlhDsa128sSigner};
 use pallet_rewards::CollectedFees;
 use polkadot_sdk::frame_support::traits::fungible::Mutate;
 use polkadot_sdk::frame_support::traits::{Get, Hooks};
