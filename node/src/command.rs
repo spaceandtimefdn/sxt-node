@@ -135,8 +135,8 @@ pub fn run() -> sc_cli::Result<()> {
                 Ok((cmd.run(client, backend, Some(aux_revert)), task_manager))
             })
         }
-        Some(Subcommand::Benchmark(cmd)) => {
-            let runner = cli.create_runner(cmd)?;
+        Some(Subcommand::Benchmark(bench)) => {
+            let runner = cli.create_runner(&bench.cmd)?;
             let _ = proof_of_sql_static_setups::io::get_or_init_from_files_unchecked(
                 &"proof-of-sql/static-setups/public_parameters_nu_15"
                     .parse()
@@ -149,7 +149,7 @@ pub fn run() -> sc_cli::Result<()> {
             runner.sync_run(|config| {
                 // This switch needs to be in the client, since the client decides
                 // which sub-commands it wants to support.
-                match cmd {
+                match &bench.cmd {
                     BenchmarkCmd::Pallet(cmd) => {
                         if !cfg!(feature = "runtime-benchmarks") {
                             return Err(
@@ -184,7 +184,8 @@ pub fn run() -> sc_cli::Result<()> {
                     }
                     BenchmarkCmd::Overhead(cmd) => {
                         let PartialComponents { client, .. } = service::new_partial(&config)?;
-                        let ext_builder = RemarkBuilder::new(client.clone());
+                        let ext_builder =
+                            RemarkBuilder::new(client.clone(), bench.benchmark_signature);
 
                         cmd.run(
                             config,
@@ -198,7 +199,10 @@ pub fn run() -> sc_cli::Result<()> {
                         let PartialComponents { client, .. } = service::new_partial(&config)?;
                         // Register the *Remark* and *TKA* builders.
                         let ext_factory = ExtrinsicFactory(vec![
-                            Box::new(RemarkBuilder::new(client.clone())),
+                            Box::new(RemarkBuilder::new(
+                                client.clone(),
+                                bench.benchmark_signature,
+                            )),
                             Box::new(TransferKeepAliveBuilder::new(
                                 client.clone(),
                                 Sr25519Keyring::Alice.to_account_id(),

@@ -4,6 +4,7 @@
 // runtime construction via `frame_support::runtime` does a lot of recursion and requires us to increase the limit.
 #![recursion_limit = "512"]
 
+mod extrinsic_weights;
 #[cfg(test)]
 mod tests;
 
@@ -14,6 +15,7 @@ extern crate alloc;
 use alloc::vec;
 use alloc::vec::Vec;
 
+use extrinsic_weights::ExtrinsicBaseWeight;
 use polkadot_sdk::frame_election_provider_support::{
     generate_solution_type,
     onchain,
@@ -38,7 +40,6 @@ pub use polkadot_sdk::frame_support::traits::{
 };
 pub use polkadot_sdk::frame_support::weights::constants::{
     BlockExecutionWeight,
-    ExtrinsicBaseWeight,
     RocksDbWeight,
     WEIGHT_REF_TIME_PER_MILLIS,
 };
@@ -157,7 +158,7 @@ pub use {
 pub type BlockNumber = u32;
 
 /// Alias to 512-bit hash when used in the context of a transaction signature on the chain.
-pub type Signature = eth_ecdsa::MultiSignature;
+pub type Signature = multi_signature::MultiSignature;
 
 /// Some way of identifying an account on the chain. We intentionally make it equivalent
 /// to the public key of our transaction signing scheme.
@@ -210,7 +211,7 @@ pub const VERSION: RuntimeVersion = RuntimeVersion {
     //   `spec_version`, and `authoring_version` are the same between Wasm and native.
     // This value is set to 100 to notify Polkadot-JS App (https://polkadot.js.org/apps) to use
     //   the compatible custom types.
-    spec_version: 250,
+    spec_version: 251,
     impl_version: 1,
     apis: RUNTIME_API_VERSIONS,
     transaction_version: 1,
@@ -291,13 +292,30 @@ parameter_types! {
     pub const BlockHashCount: BlockNumber = 2400;
     pub const Version: RuntimeVersion = VERSION;
     /// We allow for 2.25 seconds of compute with a 3 second average block time.
-    pub BlockWeights: frame_system::limits::BlockWeights =
-        frame_system::limits::BlockWeights::with_sensible_defaults(
-            Weight::from_parts(2_250u64 * WEIGHT_REF_TIME_PER_MILLIS, u64::MAX),
+    pub BlockWeights: frame_system::limits::BlockWeights = {
+        let expected_block_weight =
+            Weight::from_parts(2_250u64 * WEIGHT_REF_TIME_PER_MILLIS, u64::MAX);
+        let normal_weight = NORMAL_DISPATCH_RATIO * expected_block_weight;
+        frame_system::limits::BlockWeights::builder()
+            .for_class(DispatchClass::all(), |weights| {
+                weights.base_extrinsic = ExtrinsicBaseWeight::get();
+            })
+            .for_class(DispatchClass::Normal, |weights| {
+                weights.max_total = normal_weight.into();
+            })
+            .for_class(DispatchClass::Operational, |weights| {
+                weights.max_total = expected_block_weight.into();
+                weights.reserved = (expected_block_weight - normal_weight).into();
+            })
+            .avg_block_initialization(Perbill::from_percent(10))
+            .build()
+            .expect("Sensible defaults are tested to be valid; qed")
+    };
+    pub BlockLength: frame_system::limits::BlockLength =
+        frame_system::limits::BlockLength::max_with_normal_ratio(
+            MAX_BLOCK_SIZE,
             NORMAL_DISPATCH_RATIO,
         );
-    pub BlockLength: frame_system::limits::BlockLength = frame_system::limits::BlockLength
-        ::max_with_normal_ratio(MAX_BLOCK_SIZE, NORMAL_DISPATCH_RATIO);
     pub const SS58Prefix: u8 = 42;
 }
 

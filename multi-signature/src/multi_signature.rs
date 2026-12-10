@@ -1,19 +1,18 @@
+use alloc::boxed::Box;
+
 use codec::{Decode, Encode, MaxEncodedLen};
 use polkadot_sdk::sp_core::{ecdsa, ed25519, sr25519, RuntimeDebug};
 use polkadot_sdk::sp_runtime;
 use polkadot_sdk::sp_runtime::traits::{IdentifyAccount, Lazy, Verify};
 use polkadot_sdk::sp_runtime::AccountId32;
 use scale_info::TypeInfo;
-#[cfg(feature = "serde")]
-use serde::{Deserialize, Serialize};
 use snafu::Snafu;
 
-use crate::{EthEcdsaSignature, EthEcdsaSigner};
+use crate::{EthEcdsaSignature, EthEcdsaSigner, SlhDsa128sSignature, SlhDsa128sSigner};
 
 /// Signature verify that can work with any known signature types.
 ///
-/// Implemented similarly to `sp_runtime::MultiSignature` but with an extra variant `EthEcdsa`.
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+/// Implemented similarly to `sp_runtime::MultiSignature` but with extra variants `EthEcdsa` and `SlhDsa128s`.
 #[derive(Eq, PartialEq, Clone, Encode, Decode, MaxEncodedLen, RuntimeDebug, TypeInfo)]
 pub enum MultiSignature {
     /// An Ed25519 signature.
@@ -24,13 +23,14 @@ pub enum MultiSignature {
     Ecdsa(ecdsa::Signature),
     /// An Eth ecdsa signature of EIP-191 data.
     EthEcdsa(EthEcdsaSignature),
+    /// A post-quantum SLH-DSA-SHA2-128s signature.
+    SlhDsa128s(Box<SlhDsa128sSignature>),
 }
 
 /// Public key for any known crypto algorithm.
 ///
-/// Implemented similarly to `sp_runtime::MultiSignature` but with an extra variant `EthEcdsa`.
+/// Implemented similarly to `sp_runtime::MultiSignature` but with extra variants `EthEcdsa` and `SlhDsa128s`.
 #[derive(Eq, PartialEq, Ord, PartialOrd, Clone, Encode, Decode, RuntimeDebug, TypeInfo)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum MultiSigner {
     /// An Ed25519 identity.
     Ed25519(ed25519::Public),
@@ -40,12 +40,14 @@ pub enum MultiSigner {
     Ecdsa(ecdsa::Public),
     /// An Ethereum SECP256k1/ECDSA identity, with the ethereum account id prepended by 12 0-bytes.
     EthEcdsa(EthEcdsaSigner),
+    /// A post-quantum SLH-DSA-SHA2-128s identity.
+    SlhDsa128s(SlhDsa128sSigner),
 }
 
-/// Encountered EthEcdsa variant unexpectedly.
+/// Encountered a variant that sp_runtime does not support.
 #[derive(Debug, Snafu)]
-#[snafu(display("encountered EthEcdsa variant unexpectedly"))]
-pub struct EncounteredEthEcdsa;
+#[snafu(display("encountered a variant that sp_runtime does not support"))]
+pub struct NotSpRuntimeVariant;
 
 impl From<sp_runtime::MultiSignature> for MultiSignature {
     fn from(value: sp_runtime::MultiSignature) -> Self {
@@ -58,7 +60,7 @@ impl From<sp_runtime::MultiSignature> for MultiSignature {
 }
 
 impl TryFrom<MultiSignature> for sp_runtime::MultiSignature {
-    type Error = EncounteredEthEcdsa;
+    type Error = NotSpRuntimeVariant;
 
     fn try_from(value: MultiSignature) -> Result<Self, Self::Error> {
         match value {
@@ -69,7 +71,7 @@ impl TryFrom<MultiSignature> for sp_runtime::MultiSignature {
                 Ok(sp_runtime::MultiSignature::Sr25519(signature))
             }
             MultiSignature::Ecdsa(signature) => Ok(sp_runtime::MultiSignature::Ecdsa(signature)),
-            MultiSignature::EthEcdsa(_) => Err(EncounteredEthEcdsa),
+            MultiSignature::EthEcdsa(_) | MultiSignature::SlhDsa128s(_) => Err(NotSpRuntimeVariant),
         }
     }
 }
@@ -85,14 +87,14 @@ impl From<sp_runtime::MultiSigner> for MultiSigner {
 }
 
 impl TryFrom<MultiSigner> for sp_runtime::MultiSigner {
-    type Error = EncounteredEthEcdsa;
+    type Error = NotSpRuntimeVariant;
 
     fn try_from(value: MultiSigner) -> Result<Self, Self::Error> {
         match value {
             MultiSigner::Ed25519(signature) => Ok(sp_runtime::MultiSigner::Ed25519(signature)),
             MultiSigner::Sr25519(signature) => Ok(sp_runtime::MultiSigner::Sr25519(signature)),
             MultiSigner::Ecdsa(signature) => Ok(sp_runtime::MultiSigner::Ecdsa(signature)),
-            MultiSigner::EthEcdsa(_) => Err(EncounteredEthEcdsa),
+            MultiSigner::EthEcdsa(_) | MultiSigner::SlhDsa128s(_) => Err(NotSpRuntimeVariant),
         }
     }
 }
@@ -102,8 +104,9 @@ impl IdentifyAccount for MultiSigner {
     fn into_account(self) -> AccountId32 {
         match self {
             MultiSigner::EthEcdsa(eth_ecdsa_signer) => eth_ecdsa_signer.into_account(),
+            MultiSigner::SlhDsa128s(slh_dsa_128s_signer) => slh_dsa_128s_signer.into_account(),
             sp_signer => sp_runtime::MultiSigner::try_from(sp_signer)
-                .expect("this is not eth-ecdsa")
+                .expect("this is an sp_runtime variant")
                 .into_account(),
         }
     }
@@ -114,8 +117,9 @@ impl Verify for MultiSignature {
     fn verify<L: Lazy<[u8]>>(&self, msg: L, signer: &AccountId32) -> bool {
         match self {
             Self::EthEcdsa(eth_ecdsa_sig) => eth_ecdsa_sig.verify(msg, signer),
+            Self::SlhDsa128s(slh_dsa_128s_sig) => slh_dsa_128s_sig.verify(msg, signer),
             sp_signature => sp_runtime::MultiSignature::try_from(sp_signature.clone())
-                .expect("this is not eth-ecdsa")
+                .expect("this is an sp_runtime variant")
                 .verify(msg, signer),
         }
     }
@@ -166,5 +170,82 @@ impl From<EthEcdsaSignature> for MultiSignature {
 impl From<EthEcdsaSigner> for MultiSigner {
     fn from(x: EthEcdsaSigner) -> Self {
         MultiSigner::EthEcdsa(x)
+    }
+}
+
+impl From<SlhDsa128sSignature> for MultiSignature {
+    fn from(x: SlhDsa128sSignature) -> Self {
+        MultiSignature::SlhDsa128s(Box::new(x))
+    }
+}
+
+impl From<SlhDsa128sSigner> for MultiSigner {
+    fn from(x: SlhDsa128sSigner) -> Self {
+        MultiSigner::SlhDsa128s(x)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use polkadot_sdk::sp_core::Pair;
+    use slh_dsa::signature::{Keypair, Signer};
+    use slh_dsa::{Sha2_128s, SigningKey};
+
+    use super::*;
+
+    #[test]
+    fn we_can_encode_sp_runtime_variants_identically() {
+        let message = b"Hello World!";
+        let signatures = [
+            sp_runtime::MultiSignature::from(ed25519::Pair::from_seed(&[1; 32]).sign(message)),
+            sp_runtime::MultiSignature::from(sr25519::Pair::from_seed(&[1; 32]).sign(message)),
+            sp_runtime::MultiSignature::from(ecdsa::Pair::from_seed(&[1; 32]).sign(message)),
+        ];
+
+        for signature in signatures {
+            assert_eq!(
+                MultiSignature::from(signature.clone()).encode(),
+                signature.encode()
+            );
+        }
+    }
+
+    fn slh_dsa_128s_input() -> (MultiSignature, MultiSigner, Vec<u8>) {
+        let key = SigningKey::<Sha2_128s>::slh_keygen_internal(&[1; 16], &[1; 16], &[1; 16]);
+        let message = b"Hello World!";
+
+        let signer = SlhDsa128sSigner(key.verifying_key().to_bytes().into());
+        let signature = SlhDsa128sSignature::from_bytes(key.sign(message).to_bytes().into());
+
+        (signature.into(), signer.into(), message.to_vec())
+    }
+
+    #[test]
+    fn we_can_encode_and_decode_slh_dsa_128s_at_index_4() {
+        let (signature, signer, _) = slh_dsa_128s_input();
+
+        let encoded_signature = signature.encode();
+        assert_eq!(encoded_signature[0], 4);
+        assert_eq!(
+            MultiSignature::decode(&mut &encoded_signature[..]).unwrap(),
+            signature
+        );
+
+        let encoded_signer = signer.encode();
+        assert_eq!(encoded_signer[0], 4);
+        assert_eq!(
+            MultiSigner::decode(&mut &encoded_signer[..]).unwrap(),
+            signer
+        );
+    }
+
+    #[test]
+    fn we_can_verify_slh_dsa_128s_signature() {
+        let (signature, signer, message) = slh_dsa_128s_input();
+
+        let account_id = signer.into_account();
+
+        assert!(signature.verify(&message[..], &account_id));
+        assert!(!signature.verify(&b"Goodbye."[..], &account_id));
     }
 }

@@ -37,7 +37,7 @@ members = [
     "canaries",
     "pallets/zkpay",
     "proof-of-sql/commitment-column-mapping",
-    "eth-ecdsa",
+    "multi-signature",
     "arrow-ipc-no-std",
 ]
 exclude = [
@@ -65,7 +65,7 @@ bincode = { version = "2.0.0", default-features = false }
 const_format = { version = "0.2.33", default-features = false }
 commitment-sql = { path = "./proof-of-sql/commitment-sql/", default-features = false }
 datafusion = { version = "38.0.0", default-features = false }
-eth-ecdsa = { path = "./eth-ecdsa", default-features = false }
+multi-signature = { path = "./multi-signature", default-features = false }
 sxt-runtime = { path = "./runtime", default-features = false }
 pallet-rewards = { path = "./pallets/rewards", default-features = false }
 pallet-commitments = { path = "./pallets/commitments", default-features = false }
@@ -122,6 +122,7 @@ substrate-wasm-builder = { version = "24.0.1", default-features = false }
 node-rpc = { path = "./rpc", default-features = false }
 impl-trait-for-tuples = { version = "0.2.3" }
 k256 = { version = "0.13.4", default-features = false }
+slh-dsa = { version = "0.2.0", default-features = false }
 sha3 = { version = "0.10.8", default-features = false }
 handlebars = { version = "5.1.2", default-features = false }
 hex = { version = "0.4.3", default-features = false }

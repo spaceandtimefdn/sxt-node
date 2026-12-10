@@ -2,6 +2,8 @@ use polkadot_sdk::sc_cli::RunCmd;
 use polkadot_sdk::{frame_benchmarking_cli, sc_cli, sc_storage_monitor};
 use proof_of_sql_static_setups::io::ProofOfSqlPublicSetupArgs;
 
+use crate::benchmarking::BenchmarkSignature;
+
 #[derive(Debug, clap::Parser)]
 pub struct Cli {
     #[command(subcommand)]
@@ -57,9 +59,20 @@ pub enum Subcommand {
     Revert(sc_cli::RevertCmd),
 
     /// Sub-commands concerned with benchmarking.
-    #[command(subcommand)]
-    Benchmark(frame_benchmarking_cli::BenchmarkCmd),
+    Benchmark(BenchmarkArgs),
 
     /// Db meta columns information.
     ChainInfo(sc_cli::ChainInfoCmd),
+}
+
+/// Arguments for the `benchmark` subcommand.
+#[derive(Debug, clap::Args)]
+pub struct BenchmarkArgs {
+    /// Signature scheme used by the extrinsics in the `benchmark overhead` subcommand.
+    #[clap(long, global = true, value_enum, default_value_t)]
+    pub benchmark_signature: BenchmarkSignature,
+
+    /// Benchmarking subcommand.
+    #[command(subcommand)]
+    pub cmd: frame_benchmarking_cli::BenchmarkCmd,
 }
