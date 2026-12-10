@@ -1,3 +1,17 @@
+# [1.71.0](https://github.com/spaceandtimefdn/sxt-node/compare/v1.70.0...v1.71.0) (2026-12-10)
+
+
+### Features
+
+* add --benchmark-signature to sign benchmark extrinsics with SLH-DSA-SHA2-128s ([df0e8c1](https://github.com/spaceandtimefdn/sxt-node/commit/df0e8c19122b4fc5287cc013e87ba5f4a7c94b4d))
+* add SLH-DSA-SHA2-128s signer and signature types ([3985fc2](https://github.com/spaceandtimefdn/sxt-node/commit/3985fc244b76d326fa4458ada340637f054a3c9a))
+* add SlhDsa128s variant to MultiSignature ([fb84558](https://github.com/spaceandtimefdn/sxt-node/commit/fb845584666aa57bb91040e552584fb3a332e825))
+* add SlhDsa128sKeyring well-known dev accounts ([be93a02](https://github.com/spaceandtimefdn/sxt-node/commit/be93a021bfb1de30d2ac56384a95ef8b5f3dac83))
+* fund SlhDsa128sKeyring accounts in development chain spec ([b311bb0](https://github.com/spaceandtimefdn/sxt-node/commit/b311bb087b9b90e0839bf2a86fa7f2e9ab7acc65))
+* raise extrinsic base weight to cover SLH-DSA-SHA2-128s ([c0a9704](https://github.com/spaceandtimefdn/sxt-node/commit/c0a9704e3c55f0ed06d6fd55af74ba8477fd20f9))
+
+
+
 # [1.70.0](https://github.com/spaceandtimefdn/sxt-node/compare/v1.69.1...v1.70.0) (2026-10-29)
 
 
@@ -124,17 +138,6 @@
 ### Features
 
 * bump `spec_version` to 248 ([ca451f0](https://github.com/spaceandtimefdn/sxt-node/commit/ca451f0570283048771b8c4819a98758ca36492e))
-
-
-
-# [1.67.0](https://github.com/spaceandtimefdn/sxt-node/compare/v1.66.0...v1.67.0) (2026-03-23)
-
-
-### Features
-
-* add ensure_root_or_any_permissioned and tests ([b21c079](https://github.com/spaceandtimefdn/sxt-node/commit/b21c07992d1c5e8b73100c1da047fafa5ed033fc))
-* add has_any_permissions and tests ([76e038a](https://github.com/spaceandtimefdn/sxt-node/commit/76e038a59f901d35041493164535e954fa278e3d))
-* use ensure_root_or_any_permissioned in update_table_quorum to allow UpdateTableQuorum permission ([f17e23f](https://github.com/spaceandtimefdn/sxt-node/commit/f17e23fbc5a417a5e301bd628537067c65f6da4f))
 
 
 
